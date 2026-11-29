@@ -2,7 +2,7 @@ import { decideVerification, getVerification, parseDetail, type VerificationRow 
 import { appendAudit, type ActorType, } from "../db/audit";
 import { scheduleMessagePurge } from "../db";
 import { DEFAULT_LANG, t, type Lang } from "../i18n";
-import { methodLabel } from "../bot/messages";
+import { methodLabel, userLink } from "../bot/messages";
 import { escapeHtml } from "../lib/html";
 import { dmApproved, dmBlocked, dmRejected, dmTimeout } from "../bot/messages";
 import type { TelegramApi } from "../lib/telegram";
@@ -74,15 +74,16 @@ export async function approveVerification(
 
   // 通过后把群里的提示改成结果，留 5 分钟再自动删除
   const info = parseDetail(row.detail);
-  const name = row.display_name ?? row.username ?? String(row.user_id);
-  const method = methodLabel(row.method, DEFAULT_LANG);
+  const name = userLink(row.user_id, row.display_name ?? row.username ?? String(row.user_id));
+  // 方法要用「这次决定」传进来的值：row.method 是更新前读出来的，此时还是 null
+  const method = escapeHtml(methodLabel(options.method, DEFAULT_LANG));
 
   const noticeId = info.notice_message_id;
   if (typeof noticeId === "number") {
     const edited = await deps.tg.editMessageText({
       chat_id: row.chat_id,
       message_id: noticeId,
-      text: t(DEFAULT_LANG, "group.notice.approved", { name: escapeHtml(name), method: escapeHtml(method) }),
+      text: t(DEFAULT_LANG, "group.notice.approved", { name, method }),
       parse_mode: "HTML",
       reply_markup: { inline_keyboard: [] },
     });
@@ -94,7 +95,7 @@ export async function approveVerification(
     const edited = await deps.tg.editMessageText({
       chat_id: row.chat_id,
       message_id: adminMsgId,
-      text: t(DEFAULT_LANG, "admin.notice.approved", { name: escapeHtml(name), method: escapeHtml(method) }),
+      text: t(DEFAULT_LANG, "admin.notice.approved", { name, method }),
       parse_mode: "HTML",
       reply_markup: { inline_keyboard: [] },
     });
@@ -123,14 +124,14 @@ async function markTimeoutMessages(
   lang: Lang,
 ): Promise<void> {
   const detail = parseDetail(row.detail);
-  const name = row.display_name ?? row.username ?? String(row.user_id);
+  const name = userLink(row.user_id, row.display_name ?? row.username ?? String(row.user_id));
 
   const noticeId = detail.notice_message_id;
   if (typeof noticeId === "number") {
     const edited = await deps.tg.editMessageText({
       chat_id: row.chat_id,
       message_id: noticeId,
-      text: t(lang, "group.notice.timeout", { name: escapeHtml(name) }),
+      text: t(lang, "group.notice.timeout", { name }),
       parse_mode: "HTML",
       reply_markup: { inline_keyboard: [] },
     });
@@ -142,7 +143,7 @@ async function markTimeoutMessages(
     const edited = await deps.tg.editMessageText({
       chat_id: row.chat_id,
       message_id: adminId,
-      text: t(lang, "admin.notice.timeout", { name: escapeHtml(name) }),
+      text: t(lang, "admin.notice.timeout", { name }),
       parse_mode: "HTML",
       reply_markup: { inline_keyboard: [] },
     });
@@ -158,7 +159,7 @@ async function markResultMessages(
   kind: "declined" | "banned",
 ): Promise<void> {
   const detail = parseDetail(row.detail);
-  const name = row.display_name ?? row.username ?? String(row.user_id);
+  const name = userLink(row.user_id, row.display_name ?? row.username ?? String(row.user_id));
 
   const targets: Array<[unknown, string]> = [
     [detail.notice_message_id, `group.notice.${kind}`],
@@ -170,7 +171,7 @@ async function markResultMessages(
     const edited = await deps.tg.editMessageText({
       chat_id: row.chat_id,
       message_id: id,
-      text: t(lang, key, { name: escapeHtml(name) }),
+      text: t(lang, key, { name }),
       parse_mode: "HTML",
       reply_markup: { inline_keyboard: [] },
     });

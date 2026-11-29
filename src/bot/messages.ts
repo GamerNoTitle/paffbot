@@ -51,25 +51,54 @@ export function groupJoinNotice(params: {
 }
 
 /** 申请刚进来、还没开始验证时的键盘：直接跳发放行或拒掉，不带封禁。 */
-export function requestNoticeKeyboard(verificationId: string, lang: Lang = DEFAULT_LANG): InlineKeyboardMarkup {
+/**
+ * 管理员按钮在群里点不回调，而是打开 Mini App 的确认页：
+ * 先看清这个人的头像 / @用户名 / ID / 注册时间，再决定通过或拒绝。
+ *
+ * 群里不允许 web_app 按钮，所以用 t.me/<bot>?startapp=<action><id> 深链，
+ * 客户端会直接拉起 Mini App，Mini App 从 initData.start_param 读到要处理谁。
+ */
+export function confirmPayload(action: "a" | "r" | "b", verificationId: string): string {
+  return `${action}${verificationId.replace(/-/g, "")}`;
+}
+
+function confirmButton(
+  botUsername: string | null,
+  action: "a" | "r" | "b",
+  verificationId: string,
+  text: string,
+): InlineKeyboardButton {
+  if (!botUsername) return { text, callback_data: `${action === "a" ? "ap" : action === "r" ? "rj" : "bn"}:${verificationId}` };
+  return { text, url: `https://t.me/${botUsername}?startapp=${confirmPayload(action, verificationId)}` };
+}
+
+export function requestNoticeKeyboard(
+  botUsername: string | null,
+  verificationId: string,
+  lang: Lang = DEFAULT_LANG,
+): InlineKeyboardMarkup {
   return {
     inline_keyboard: [
       [
-        { text: t(lang, "admin.skipApprove"), callback_data: `ap:${verificationId}` },
-        { text: t(lang, "admin.directReject"), callback_data: `rj:${verificationId}` },
+        confirmButton(botUsername, "a", verificationId, t(lang, "admin.skipApprove")),
+        confirmButton(botUsername, "r", verificationId, t(lang, "admin.directReject")),
       ],
     ],
   };
 }
 
 /** 管理员在群里直接处理：通过 / 拒绝 / 封禁。 */
-export function adminKeyboard(verificationId: string, lang: Lang = DEFAULT_LANG): InlineKeyboardMarkup {
+export function adminKeyboard(
+  botUsername: string | null,
+  verificationId: string,
+  lang: Lang = DEFAULT_LANG,
+): InlineKeyboardMarkup {
   return {
     inline_keyboard: [
       [
-        { text: t(lang, "admin.approve"), callback_data: `ap:${verificationId}` },
-        { text: t(lang, "admin.reject"), callback_data: `rj:${verificationId}` },
-        { text: t(lang, "admin.ban"), callback_data: `bn:${verificationId}` },
+        confirmButton(botUsername, "a", verificationId, t(lang, "admin.approve")),
+        confirmButton(botUsername, "r", verificationId, t(lang, "admin.reject")),
+        confirmButton(botUsername, "b", verificationId, t(lang, "admin.ban")),
       ],
     ],
   };
@@ -85,11 +114,16 @@ export function groupNoticeKeyboard(
   if (botUsername) {
     rows.push([{ text: t(lang, "group.notice.button"), url: `https://t.me/${botUsername}?start=verify` }]);
   }
-  rows.push(...adminKeyboard(verificationId, lang).inline_keyboard);
+  rows.push(...adminKeyboard(botUsername, verificationId, lang).inline_keyboard);
   return { inline_keyboard: rows };
 }
 
 /** 入群申请（还没进群）时发给群里的管理员消息。 */
+/** 群里任何提到某人的地方都用它：名字包成 tg://user 链接，点了能跳资料页。 */
+export function userLink(userId: number, name: string): string {
+  return `<a href="tg://user?id=${userId}">${escapeHtml(name)}</a>`;
+}
+
 export function adminNotice(params: {
   userId: number;
   userName: string;
@@ -106,6 +140,7 @@ const METHOD_KEYS: Record<string, string> = {
   github: "method.github",
   github_oauth: "method.githubOauth",
   admin_pass: "method.adminPass",
+  captcha: "method.captcha",
   button: "method.button",
   profile: "method.profile",
   timeout: "method.timeout",

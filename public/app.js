@@ -1523,6 +1523,128 @@ async function downloadBindingsCsv() {
 }
 
 
+/* ---------------------------------------------------------------- 管理员确认页 */
+
+/** 群里的管理按钮用 t.me/<bot>?startapp=<a|r|b><32位id> 拉起这里。 */
+const CONFIRM_PARAM = /^([arb])([0-9a-f]{32})$/;
+const START_PARAM = tg?.initDataUnsafe?.start_param ?? "";
+
+const CONFIRM_ACTION = {
+  a: { key: "confirm.action.approve", api: "approve", done: "confirm.done.approve" },
+  r: { key: "confirm.action.reject", api: "reject", done: "confirm.done.reject" },
+  b: { key: "confirm.action.ban", api: "ban", done: "confirm.done.ban" },
+};
+
+function expandVerificationId(hex) {
+  return [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    hex.slice(12, 16),
+    hex.slice(16, 20),
+    hex.slice(20),
+  ].join("-");
+}
+
+function initialOf(name) {
+  return String(name ?? "").trim().slice(0, 1).toUpperCase() || "?";
+}
+
+async function enterConfirm(action, verificationId) {
+  state.confirmMode = true;
+  state.confirmAction = action;
+  state.confirmId = verificationId;
+  $("nav")?.classList.add("hidden");
+  $("hero").classList.add("hidden");
+  switchTab("confirm");
+  renderConfirmLoading();
+
+  try {
+    const data = await api(`/api/admin/confirm/${encodeURIComponent(verificationId)}`);
+    state.confirmData = data;
+    renderConfirm(data, action);
+  } catch (err) {
+    $("confirm-body").innerHTML = `
+      <div class="state">
+        <div class="state__icon" data-state-icon></div>
+        <h2 class="md-typescale-headline-small">${esc(t("confirm.error.title"))}</h2>
+        <p class="md-typescale-body-medium muted">${esc(err.message)}</p>
+      </div>`;
+    const icon = $("confirm-body").querySelector("[data-state-icon]");
+    if (icon) icon.innerHTML = svgIcon("error", 30);
+  }
+}
+
+function renderConfirmLoading() {
+  $("confirm-body").innerHTML = `<p class="md-typescale-body-medium muted">${esc(t("bindings.loading"))}</p>`;
+}
+
+function renderConfirm(data, action) {
+  const user = data.user ?? {};
+  const meta = CONFIRM_ACTION[action] ?? CONFIRM_ACTION.a;
+  const nameLine = user.username
+    ? `${esc(user.name)} <span class="muted">@${esc(user.username)}</span> <span class="muted">ID ${user.id}</span>`
+    : `<span class="muted">ID ${user.id}</span>`;
+  const created = user.createdEstimate
+    ? t("confirm.created", { year: user.createdEstimate })
+    : t("confirm.createdUnknown");
+
+  $("confirm-body").innerHTML = `
+    <img class="confirm__avatar" src="${esc(user.photo ?? "")}" alt=""
+         onload="this.classList.add('is-loaded')"
+         onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden')" />
+    <div class="confirm__fallback hidden">${esc(initialOf(user.name))}</div>
+    <h2 class="confirm__name md-typescale-headline-small">${nameLine}</h2>
+    <p class="confirm__meta">${esc(created)}</p>
+    <div class="confirm__spacer"></div>
+    <p class="confirm__question md-typescale-body-large">
+      ${esc(t("confirm.question", { action: t(meta.key), chat: data.chat?.title ?? String(data.chat?.id ?? "") }))}
+    </p>
+    <div class="confirm__actions">
+      <md-filled-button id="confirm-go">${esc(t("confirm.ok"))}</md-filled-button>
+      <md-text-button id="confirm-cancel">${esc(t("confirm.cancel"))}</md-filled-button>
+    </div>
+    <p class="confirm__hint md-typescale-body-small muted" id="confirm-hint"></p>`;
+
+  $("confirm-cancel").addEventListener("click", () => {
+    if (tg?.close) tg.close();
+  });
+
+  $("confirm-go").addEventListener("click", async () => {
+    const button = $("confirm-go");
+    const label = button.textContent;
+    button.setAttribute("disabled", "");
+    button.textContent = t("confirm.working");
+    try {
+      const res = await api(`/api/admin/confirm/${encodeURIComponent(state.confirmId)}`, {
+        method: "POST",
+        body: { action: meta.api },
+      });
+      if (res.ok === false) throw new Error(res.error ?? "failed");
+      renderConfirmDone(t(meta.done));
+    } catch (err) {
+      $("confirm-hint").textContent = err.message;
+      button.removeAttribute("disabled");
+      button.textContent = label;
+    }
+  });
+}
+
+function renderConfirmDone(message) {
+  $("confirm-body").innerHTML = `
+    <div class="state">
+      <div class="state__icon" data-state-icon></div>
+      <h2 class="md-typescale-headline-small">${esc(message)}</h2>
+    </div>
+    <div class="confirm__actions">
+      <md-filled-button id="confirm-close">${esc(t("confirm.close"))}</md-filled-button>
+    </div>`;
+  const icon = $("confirm-body").querySelector("[data-state-icon]");
+  if (icon) icon.innerHTML = svgIcon("tick", 30);
+  $("confirm-close").addEventListener("click", () => {
+    if (tg?.close) tg.close();
+  });
+}
+
 /* ---------------------------------------------------------------- 用户绑定 */
 
 const METHOD_LABEL = {
@@ -1912,6 +2034,7 @@ function applyNavVisibility() {
 function switchTab(name) {
   $("view-verify").classList.toggle("hidden", name !== "verify");
   $("view-audit").classList.toggle("hidden", name !== "audit");
+  $("view-confirm").classList.toggle("hidden", name !== "confirm");
   $("view-bindings").classList.toggle("hidden", name !== "bindings");
   $("view-settings").classList.toggle("hidden", name !== "settings");
   if (name === "bindings") void loadBindings();
@@ -2100,5 +2223,11 @@ function retranslate() {
 }
 
 initI18n();
-applyNavVisibility();
-loadSession();
+
+const confirmMatch = CONFIRM_PARAM.exec(START_PARAM);
+if (confirmMatch) {
+  void enterConfirm(confirmMatch[1], expandVerificationId(confirmMatch[2]));
+} else {
+  applyNavVisibility();
+  loadSession();
+}

@@ -29,7 +29,7 @@ import { displayName } from "../lib/html";
 import { TelegramApi, type TgChat, type TgFile } from "../lib/telegram";
 import { isGroupAdmin, isSuperAdmin } from "../bot/auth";
 import type { BotContext } from "../bot/context";
-import { approveVerification } from "../verify/finalize";
+import { approveVerification, rejectVerification } from "../verify/finalize";
 import { createProviderRegistry } from "../verify/registry";
 import { SETTINGS, SETTING_MAP, readSettings, writeSettings, validateSetting } from "../config/settings";
 import {
@@ -87,7 +87,7 @@ async function markCaptchaPassed(ctx: BotContext, verification: VerificationRow)
     chat_id: verification.chat_id,
     text: t(DEFAULT_LANG, "group.notice.captcha", { name }),
     parse_mode: "HTML",
-    reply_markup: adminKeyboard(verification.id, DEFAULT_LANG),
+    reply_markup: adminKeyboard(await botUsername(ctx.tg), verification.id, DEFAULT_LANG),
   });
   if (!sent) {
     console.error("[captcha] 群提醒发送失败", verification.chat_id, verification.id);
@@ -127,6 +127,21 @@ async function readInitUser(c: Context<AppBindings>): Promise<{ user: InitDataUs
     if (userId !== null) return { user: { id: userId, first_name: "" } as InitDataUser, reason: "" };
   }
   return { user: null, reason: "missing" };
+}
+
+/**
+ * 按用户 ID 段粗估账号注册年份。Telegram 不暴露注册时间，这是唯一能拿到的线索，
+ * 页面必须标明「估算」，不能当事实展示。
+ */
+function estimateAccountCreated(userId: number): string | null {
+  const tiers: Array<[number, string]> = [
+    [1e7, "2013"], [5e7, "2014"], [1e8, "2015"], [1.5e8, "2016"],
+    [2e8, "2017"], [3e8, "2018"], [4.5e8, "2019"], [6e8, "2020"],
+    [8e8, "2021"], [1.2e9, "2022"], [1.9e9, "2023"], [3e9, "2024"],
+    [5e9, "2024"], [6.5e9, "2025"], [7.5e9, "2025"], [9e9, "2026"],
+  ];
+  for (const [limit, year] of tiers) if (userId < limit) return year;
+  return null;
 }
 
 export function createApi(): Hono<AppBindings> {
@@ -687,6 +702,113 @@ export function createApi(): Hono<AppBindings> {
   });
 
   /** 审计日志：分页 + 动作筛选 + 关键字搜索。 */
+  /* -------------------------------------------------- 管理员确认页（Mini App） */
+
+  /**
+   * 群里的管理员按钮不直接改状态，而是拉起 Mini App 让人先看清申请人。
+   * 数据源：这条验证记录 + 申请人档案（头像、@用户名、ID、注册年份估算）。
+   */
+  const confirmGuard = async (c: Context<AppBindings>) => {
+    const ctx = c.get("ctx");
+    const auth = await readInitUser(c);
+    if (!auth.user) return { error: "请从 Telegram 里打开", status: 401 as const };
+
+    const row = await getVerification(ctx.db, c.req.param("id") ?? "");
+    if (!row) return { error: "记录不存在或已过期", status: 404 as const };
+
+    if (!isSuperAdmin(ctx.config, auth.user.id)) {
+      const admin = await isGroupAdmin({ config: ctx.config, db: ctx.db, tg: ctx.tg }, row.chat_id, auth.user.id);
+      if (!admin) return { error: "你不是该群管理员", status: 403 as const };
+    }
+    return { ctx, row, actorId: auth.user.id, actorType: isSuperAdmin(ctx.config, auth.user.id) ? "super_admin" as const : "group_admin" as const };
+  };
+
+  api.get("/api/admin/confirm/:id", async (c) => {
+    const guard = await confirmGuard(c);
+    if ("error" in guard) return c.json({ ok: false, error: guard.error }, guard.status);
+
+    const { ctx, row } = guard;
+    const detail = parseDetail(row.detail);
+    return c.json({
+      ok: true,
+      verificationId: row.id,
+      status: row.status,
+      chat: { id: row.chat_id, title: row.chat_title ?? String(row.chat_id), photo: `/api/group/photo/${row.chat_id}` },
+      user: {
+        id: row.user_id,
+        name: row.display_name ?? row.username ?? String(row.user_id),
+        username: row.username,
+        photo: `/api/tg/user-photo/${row.user_id}`,
+        // Telegram 不提供注册时间，只能按用户 ID 段估算，页面会标明「估算」
+        createdEstimate: estimateAccountCreated(row.user_id),
+      },
+      captchaPassed: Boolean(detail.captcha_passed),
+    });
+  });
+
+  api.post("/api/admin/confirm/:id", async (c) => {
+    const guard = await confirmGuard(c);
+    if ("error" in guard) return c.json({ ok: false, error: guard.error }, guard.status);
+
+    const { ctx, row, actorId, actorType } = guard;
+    if (row.status !== "pending") return c.json({ ok: false, error: "这条记录已经处理过了" }, 409);
+
+    const body = (await safeJson(c.req.raw)) as Record<string, unknown>;
+    const action = typeof body.action === "string" ? body.action : "";
+    const deps = { db: ctx.db, tg: ctx.tg };
+
+    if (action === "approve") {
+      const passedByCaptcha = Boolean(parseDetail(row.detail).captcha_passed);
+      await approveVerification(deps, row, {
+        method: passedByCaptcha ? "captcha" : "admin_pass",
+        actorId,
+        actorType,
+      });
+      return c.json({ ok: true, status: "approved" });
+    }
+    if (action === "reject" || action === "ban") {
+      await rejectVerification(deps, row, {
+        status: action === "ban" ? "banned" : "declined",
+        method: action === "ban" ? "admin_ban" : "admin_reject",
+        reason: action === "ban" ? "admin_ban" : "admin_reject",
+        actorId,
+        actorType,
+      });
+      return c.json({ ok: true, status: action === "ban" ? "banned" : "declined" });
+    }
+    return c.json({ ok: false, error: "未知操作" }, 400);
+  });
+
+  /** 申请人头像：走 bot token 取，浏览器侧看不到 token。 */
+  api.get("/api/tg/user-photo/:userId", async (c) => {
+    const ctx = c.get("ctx");
+    const userId = Number.parseInt(c.req.param("userId"), 10);
+    if (!Number.isSafeInteger(userId) || userId <= 0) return c.text("bad request", 400);
+
+    const photos = await ctx.tg.safe<{ photos: Array<Array<{ file_id: string }>> }>("getUserProfilePhotos", {
+      user_id: userId,
+      limit: 1,
+    });
+    const fileId = photos?.photos?.[0]?.[0]?.file_id;
+    if (!fileId) return c.text("not found", 404);
+
+    const file = await ctx.tg.safe<TgFile>("getFile", { file_id: fileId });
+    if (!file?.file_path) return c.text("not found", 404);
+
+    const res = await ctx.tg.downloadFile(file.file_path);
+    if (!res.ok) return c.text("not found", 404);
+
+    return new Response(res.body, {
+      headers: {
+        "content-type": (() => {
+          const type = res.headers.get("content-type") ?? "";
+          return type.startsWith("image/") ? type : "image/jpeg";
+        })(),
+        "cache-control": "public, max-age=3600",
+      },
+    });
+  });
+
   /** 用户绑定：通过的人都列出来，标出是不是靠验证码过的。 */
   api.get("/api/admin/bindings", async (c) => {
     const ctx = c.get("ctx");

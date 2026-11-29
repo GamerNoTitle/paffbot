@@ -1714,3 +1714,73 @@ md-dialog {
     display: none;
   }
 }
+
+/* 管理员确认页：一眼看清是谁，再决定放不放行 */
+.confirm {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 32px 24px 26px;
+}
+
+.confirm__avatar,
+.confirm__fallback {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  object-fit: cover;
+  margin-bottom: 8px;
+  background: var(--md-sys-color-surface-container-high);
+}
+
+.confirm__avatar:not(.is-loaded) {
+  opacity: 0;
+}
+
+.confirm__fallback {
+  display: grid;
+  place-items: center;
+  font-size: 36px;
+  font-weight: 600;
+  color: var(--md-sys-color-on-secondary-container);
+  background: var(--md-sys-color-secondary-container);
+}
+
+.confirm__name {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.confirm__meta {
+  margin: 0;
+  font-size: 13px;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.confirm__spacer {
+  height: 18px;
+}
+
+.confirm__question {
+  margin: 0;
+  max-width: 30ch;
+  line-height: 1.6;
+}
+
+.confirm__actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 20px;
+}
+
+.confirm__hint {
+  margin: 10px 0 0;
+  min-height: 16px;
+  color: var(--md-sys-color-error);
+}

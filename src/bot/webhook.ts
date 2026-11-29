@@ -208,7 +208,7 @@ async function handleJoinRequest(ctx: BotContext, request: TgChatJoinRequest, up
     chat_id: request.chat.id,
     text: notice.text,
     parse_mode: "HTML",
-    reply_markup: requestNoticeKeyboard(verification.id, lang),
+    reply_markup: requestNoticeKeyboard(await botUsername(ctx.tg), verification.id, lang),
   });
   if (adminMsg) {
     await updateVerificationDetail(ctx.db, verification.id, { admin_message_id: adminMsg.message_id });
@@ -607,8 +607,10 @@ async function handleCallback(ctx: BotContext, query: TgCallbackQuery): Promise<
   }
 
   if (action === "ap") {
+    // 已经过了人机验证的，方法记 captcha；纯管理员放行记 admin_pass
+    const passedByCaptcha = Boolean(parseDetail(verification.detail).captcha_passed);
     await approveVerification({ db: ctx.db, tg: ctx.tg }, verification, {
-      method: "admin_pass",
+      method: passedByCaptcha ? "captcha" : "admin_pass",
       actorId: query.from.id,
       actorType: "group_admin",
     });
