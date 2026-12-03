@@ -1727,11 +1727,13 @@ md-dialog {
 
 .confirm__avatar,
 .confirm__fallback {
+  display: block;
   width: 96px;
   height: 96px;
   border-radius: 50%;
   object-fit: cover;
-  margin-bottom: 8px;
+  /* 占位块是 div，不写 auto 外边距就贴在容器左边 */
+  margin: 0 auto 8px;
   background: var(--md-sys-color-surface-container-high);
 }
 
