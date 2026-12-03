@@ -172,7 +172,7 @@ export default {
   "panel.ssh.title": "使用 GitHub SSH 密钥对签名验证",
   "panel.standaloneDone": "校验通过",
   "panel.submitting": "验证中",
-  "pending.desc": "还没决定放不放行的人，点通过 / 拒绝 / 封禁会先打开确认页",
+  "pending.desc": "以下为等待处理的请求",
   "pending.empty": "没有等待处理的申请",
   "pending.noUsername": "无用户名",
   "pending.title": "等待处理",
