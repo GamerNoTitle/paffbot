@@ -1772,10 +1772,17 @@ md-dialog {
   line-height: 1.6;
 }
 
+/* panel 是 flex 列并居中，里面的 container 会被挤成内容宽度，按钮就贴不到右边 */
+.confirm #confirm-body {
+  width: 100%;
+}
+
 .confirm__actions {
   display: flex;
   gap: 12px;
   align-items: center;
+  justify-content: flex-end;
+  width: 100%;
   margin-top: 20px;
 }
 
