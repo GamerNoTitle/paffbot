@@ -64,7 +64,7 @@ export default {
   "confirm.done.reject": "Rejected",
   "confirm.error.title": "Cannot load this record",
   "confirm.ok": "Confirm",
-  "confirm.question": "Are you sure you want to {action} this user from joining “{chat}”?",
+  "confirm.question": "Are you sure you want to {action} this user from joining “{chat}”",
   "confirm.working": "Working",
   "detail.modeDirect": "Joined directly",
   "detail.scopeJoin": "Join request",

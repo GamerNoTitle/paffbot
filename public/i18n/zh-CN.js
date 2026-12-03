@@ -64,7 +64,7 @@ export default {
   "confirm.done.reject": "已拒绝",
   "confirm.error.title": "无法打开此条记录",
   "confirm.ok": "确认",
-  "confirm.question": "是否确定 {action} 此用户进入群组「{chat}」？",
+  "confirm.question": "是否确定 {action} 此用户进入群组「{chat}」",
   "confirm.working": "处理中",
   "detail.modeDirect": "直接入群",
   "detail.scopeJoin": "入群申请",
