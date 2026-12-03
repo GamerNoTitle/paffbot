@@ -1576,8 +1576,6 @@ async function enterConfirm(action, verificationId) {
   state.confirmMode = true;
   state.confirmAction = action;
   state.confirmId = verificationId;
-  $("nav")?.classList.add("hidden");
-  $("hero").classList.add("hidden");
   switchTab("confirm");
   renderConfirmLoading();
 
@@ -2250,6 +2248,8 @@ initI18n();
 const confirmMatch = CONFIRM_PARAM.exec(START_PARAM) ?? CONFIRM_PARAM.exec(QUERY_PARAM);
 if (confirmMatch) {
   void enterConfirm(confirmMatch[1], expandVerificationId(confirmMatch[2]));
+  // 导航按真实身份显示：loadSession 会跑 applyNavVisibility
+  loadSession();
 } else {
   applyNavVisibility();
   loadSession();
