@@ -18,7 +18,7 @@ import { approveVerification, rejectVerification } from "../verify/finalize";
 import { isGroupAdmin, isSuperAdmin } from "./auth";
 import { miniAppUrl, type BotContext } from "./context";
 import { botUsername } from "./identity";
-import { aboutText, auditLine, commandsHelp, miniAppKeyboard } from "./messages";
+import { aboutText, auditLine, commandsHelp, miniAppKeyboard, parseConfirmPayload } from "./messages";
 import { t } from "../i18n";
 import {
   addAllowedBot,
@@ -185,6 +185,36 @@ async function handleStart(env: CommandEnv): Promise<void> {
       env,
       t(env.lang, "cmd.admin.issued"),
       { inline_keyboard: [[{ text: t(env.lang, "cmd.admin.open"), url: `${env.ctx.origin}/admin?t=${ticket}` }]] },
+    );
+    return;
+  }
+
+  // 群里的管理按钮走这一跳：/start cf<a|r|b><hex> → 回一条带 web_app 按钮的消息
+  const confirm = parseConfirmPayload(payload);
+  if (confirm) {
+    const row = await getVerification(env.ctx.db, confirm.verificationId);
+    if (!row) {
+      await reply(env, t(env.lang, "cmd.confirm.missing"));
+      return;
+    }
+    const allowed =
+      env.superAdmin ||
+      (await isGroupAdmin({ config: env.ctx.config, db: env.ctx.db, tg: env.ctx.tg }, row.chat_id, env.userId));
+    if (!allowed) {
+      await reply(env, t(env.lang, "cmd.confirm.denied"));
+      return;
+    }
+    const name = row.display_name ?? row.username ?? String(row.user_id);
+    await reply(
+      env,
+      t(env.lang, "cmd.confirm.ready", {
+        name: escapeHtml(name),
+        chat: escapeHtml(row.chat_title ?? String(row.chat_id)),
+      }),
+      miniAppKeyboard(
+        `${env.ctx.origin}/?p=${payload}`,
+        t(env.lang, "cmd.confirm.open"),
+      ),
     );
     return;
   }

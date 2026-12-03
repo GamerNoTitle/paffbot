@@ -1784,3 +1784,86 @@ md-dialog {
   min-height: 16px;
   color: var(--md-sys-color-error);
 }
+
+/* 设置页顶部：等待处理的入群申请 */
+.pending {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.pending:first-child {
+  border-top: none;
+}
+
+.pending__avatar,
+.pending__fallback {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: 0 0 auto;
+  background: var(--md-sys-color-surface-container-high);
+}
+
+.pending__fallback {
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--md-sys-color-on-secondary-container);
+  background: var(--md-sys-color-secondary-container);
+}
+
+.pending__avatar.hidden + .pending__fallback {
+  display: grid;
+}
+
+.pending__main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pending__name {
+  font-size: 15px;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.pending__meta {
+  font-size: 12px;
+}
+
+.pending__actions {
+  display: flex;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.pending__act {
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--md-sys-color-on-surface);
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+.pending__act:hover {
+  background: var(--md-sys-color-surface-container-high);
+}
+
+@media (max-width: 480px) {
+  .pending {
+    flex-wrap: wrap;
+  }
+
+  .pending__actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

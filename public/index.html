@@ -8,7 +8,7 @@
     <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <title></title>
-    <link rel="stylesheet" href="./styles.css?v=67" />
+    <link rel="stylesheet" href="./styles.css?v=68" />
     <script src="./vendor/telegram-web-app.js"></script>
   </head>
   <body>
@@ -95,6 +95,14 @@
       </section>
 
       <section id="view-settings" class="view hidden">
+        <div class="panel" id="pending-panel">
+          <div class="panel__head">
+            <h2 class="md-typescale-headline-medium" data-i18n="pending.title"></h2>
+            <p class="md-typescale-body-medium muted" data-i18n="pending.desc"></p>
+          </div>
+          <div id="pending-body"></div>
+        </div>
+
         <div class="panel" id="settings-panel">
           <div class="panel__head">
             <h2 class="md-typescale-headline-medium" data-i18n="settings.title"></h2>
@@ -160,6 +168,6 @@
 
     <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
-    <script type="module" src="./app.js?v=105"></script>
+    <script type="module" src="./app.js?v=107"></script>
   </body>
 </html>

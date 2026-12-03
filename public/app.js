@@ -1523,11 +1523,67 @@ async function downloadBindingsCsv() {
 }
 
 
+/* ---------------------------------------------------------------- 待处理申请 */
+
+/** 设置页顶部的「等待处理」：超管看全部，群管理员看自己在的群。 */
+async function loadPending() {
+  const body = $("pending-body");
+  if (!body) return;
+  body.innerHTML = `<p class="md-typescale-body-medium muted">${esc(t("bindings.loading"))}</p>`;
+
+  try {
+    const data = await api("/api/audit/verifications?status=pending&pageSize=50");
+    const rows = data.rows ?? [];
+    if (!rows.length) {
+      body.innerHTML = `<p class="md-typescale-body-medium muted">${esc(t("pending.empty"))}</p>`;
+      return;
+    }
+    body.innerHTML = rows
+      .map((row) => {
+        const name = row.userName ?? row.username ?? String(row.userId ?? "");
+        const handle = row.username ? `@${esc(row.username)}` : esc(t("pending.noUsername"));
+        return `
+          <div class="pending">
+            <img class="pending__avatar" src="/api/tg/user-photo/${row.userId}" alt=""
+                 onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden')" />
+            <div class="pending__fallback hidden">${esc(initialOf(name))}</div>
+            <div class="pending__main">
+              <div class="pending__name">${esc(name)} <span class="muted">${handle}</span></div>
+              <div class="pending__meta muted">ID ${row.userId} · ${esc(row.chatTitle ?? String(row.chatId ?? ""))}</div>
+            </div>
+            <div class="pending__actions">
+              ${["a", "r", "b"]
+                .map(
+                  (act) =>
+                    `<button type="button" class="pending__act" data-act="${act}" data-id="${esc(row.id)}">${esc(
+                      t(`confirm.action.${act === "a" ? "approve" : act === "r" ? "reject" : "ban"}`),
+                    )}</button>`,
+                )
+                .join("")}
+            </div>
+          </div>`;
+      })
+      .join("");
+
+    for (const button of body.querySelectorAll(".pending__act")) {
+      button.addEventListener("click", () => {
+        void enterConfirm(button.dataset.act ?? "a", button.dataset.id ?? "");
+      });
+    }
+  } catch (err) {
+    body.innerHTML = `<p class="md-typescale-body-medium muted">${esc(err.message)}</p>`;
+  }
+}
+
 /* ---------------------------------------------------------------- 管理员确认页 */
 
-/** 群里的管理按钮用 t.me/<bot>?startapp=<a|r|b><32位id> 拉起这里。 */
-const CONFIRM_PARAM = /^([arb])([0-9a-f]{32})$/;
+/**
+ * 群里的管理按钮 → ?start=cf<a|r|b><hex> → bot 私聊回一条 web_app 按钮，
+ * 那条按钮指向 /?p=cf... ，这里两种来源都认。
+ */
+const CONFIRM_PARAM = /^cf([arb])([0-9a-f]{32})$/;
 const START_PARAM = tg?.initDataUnsafe?.start_param ?? "";
+const QUERY_PARAM = new URLSearchParams(location.search).get("p") ?? "";
 
 const CONFIRM_ACTION = {
   a: { key: "confirm.action.approve", api: "approve", done: "confirm.done.approve" },
@@ -2038,7 +2094,10 @@ function switchTab(name) {
   $("view-bindings").classList.toggle("hidden", name !== "bindings");
   $("view-settings").classList.toggle("hidden", name !== "settings");
   if (name === "bindings") void loadBindings();
-  if (name === "settings" && settingsState.fields.length === 0) void loadSettings();
+  if (name === "settings") {
+    if (settingsState.fields.length === 0) void loadSettings();
+    void loadPending();
+  }
   for (const button of $("nav").querySelectorAll("button")) {
     button.setAttribute("aria-selected", String(button.dataset.view === name));
   }
@@ -2224,7 +2283,7 @@ function retranslate() {
 
 initI18n();
 
-const confirmMatch = CONFIRM_PARAM.exec(START_PARAM);
+const confirmMatch = CONFIRM_PARAM.exec(START_PARAM) ?? CONFIRM_PARAM.exec(QUERY_PARAM);
 if (confirmMatch) {
   void enterConfirm(confirmMatch[1], expandVerificationId(confirmMatch[2]));
 } else {

@@ -55,11 +55,26 @@ export function groupJoinNotice(params: {
  * 管理员按钮在群里点不回调，而是打开 Mini App 的确认页：
  * 先看清这个人的头像 / @用户名 / ID / 注册时间，再决定通过或拒绝。
  *
- * 群里不允许 web_app 按钮，所以用 t.me/<bot>?startapp=<action><id> 深链，
- * 客户端会直接拉起 Mini App，Mini App 从 initData.start_param 读到要处理谁。
+ * 群里不允许 web_app 按钮，`t.me/<bot>?startapp=` 对 bot 也不保证拉起小程序
+ * （实测只跳到私聊），所以改成两跳：群里的 url 按钮带 `?start=cf<a|r|b><hex>`，
+ * bot 在私聊回一条带 web_app 按钮的消息，那一步才是真正能打开小程序的。
  */
 export function confirmPayload(action: "a" | "r" | "b", verificationId: string): string {
-  return `${action}${verificationId.replace(/-/g, "")}`;
+  return `cf${action}${verificationId.replace(/-/g, "")}`;
+}
+
+/** 32 位 hex 还原成带横线的 UUID。 */
+export function expandVerificationId(hex: string): string {
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+/** 解析 `cf<a|r|b><32位 hex>`；格式不对返回 null。 */
+export function parseConfirmPayload(
+  payload: string,
+): { action: "a" | "r" | "b"; verificationId: string } | null {
+  const match = /^cf([arb])([0-9a-f]{32})$/.exec(payload);
+  if (!match) return null;
+  return { action: match[1] as "a" | "r" | "b", verificationId: expandVerificationId(match[2] as string) };
 }
 
 function confirmButton(
@@ -69,7 +84,7 @@ function confirmButton(
   text: string,
 ): InlineKeyboardButton {
   if (!botUsername) return { text, callback_data: `${action === "a" ? "ap" : action === "r" ? "rj" : "bn"}:${verificationId}` };
-  return { text, url: `https://t.me/${botUsername}?startapp=${confirmPayload(action, verificationId)}` };
+  return { text, url: `https://t.me/${botUsername}?start=${confirmPayload(action, verificationId)}` };
 }
 
 export function requestNoticeKeyboard(
