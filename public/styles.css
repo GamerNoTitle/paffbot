@@ -1819,6 +1819,46 @@ md-dialog {
   background: var(--md-sys-color-surface-container-high);
 }
 
+/* 三个动作各有颜色：通过=主题色，拒绝=橙，封禁=红 */
+.pending__act[data-act="a"] {
+  color: var(--md-sys-color-primary);
+}
+
+.pending__act[data-act="a"]:hover {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 12%, transparent);
+}
+
+.pending__act[data-act="r"] {
+  color: #b26a00;
+}
+
+.pending__act[data-act="r"]:hover {
+  background: color-mix(in srgb, #b26a00 14%, transparent);
+}
+
+.pending__act[data-act="b"] {
+  color: var(--md-sys-color-error);
+}
+
+.pending__act[data-act="b"]:hover {
+  background: color-mix(in srgb, var(--md-sys-color-error) 12%, transparent);
+}
+
+/* 支持 color-mix 时把边框也染上同色，不支持就退回中性描边 */
+@supports (color: color-mix(in srgb, red 40%, transparent)) {
+  .pending__act[data-act="a"] {
+    border-color: color-mix(in srgb, var(--md-sys-color-primary) 45%, transparent);
+  }
+
+  .pending__act[data-act="r"] {
+    border-color: color-mix(in srgb, #b26a00 45%, transparent);
+  }
+
+  .pending__act[data-act="b"] {
+    border-color: color-mix(in srgb, var(--md-sys-color-error) 45%, transparent);
+  }
+}
+
 @media (max-width: 720px) {
   .cell-actions {
     justify-content: flex-end;
