@@ -223,7 +223,6 @@ export default {
   "settings.hint.VERIFY_DAILY_LIMIT": "Verification attempts per account, per group, per day",
   "settings.hint.VERIFY_TTL_SECONDS": "Verification timeout in seconds. Keep it at or below 300 when using Approve New Members or a private group",
   "settings.invalid": "Check this value",
-  "settings.label.NICKNAME_MASK": "Nickname masking",
   "settings.needAdmin": "Keep at least one super admin",
   "settings.remove": "Remove",
   "settings.save": "Save",

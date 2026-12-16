@@ -1802,15 +1802,12 @@ async function loadSettings() {
 
 function settingsFieldHtml(field) {
   const key = esc(field.key);
-  const labelKey = `settings.label.${field.key}`;
-  const translated = t(labelKey);
-  const label = esc(translated === labelKey ? field.key : translated);
   const hint = field.hintKey ? `<p class="settings__hint">${esc(t(field.hintKey))}</p>` : "";
 
   if (field.type === "bool") {
     const on = (field.value || field.effective) === "true";
     return `<div class="settings__row settings__row--switch">
-      <span class="settings__label">${label}</span>
+      <span class="settings__label">${key}</span>
       <md-switch data-key="${key}" data-type="bool" ${on ? "selected" : ""} aria-label="${key}"></md-switch>
       ${hint}
     </div>`;
@@ -1825,7 +1822,7 @@ function settingsFieldHtml(field) {
       )
       .join("");
     return `<div class="settings__row">
-      <span class="settings__label">${label}</span>
+      <span class="settings__label">${key}</span>
       <div class="segmented segmented--sm settings__enum" data-key="${key}" data-type="enum">${buttons}</div>
       ${hint}
     </div>`;
@@ -1833,7 +1830,7 @@ function settingsFieldHtml(field) {
 
   if (field.secret) {
     return `<div class="settings__row">
-      <span class="settings__label">${label}</span>
+      <span class="settings__label">${key}</span>
       <input class="settings__input" type="password" data-key="${key}" data-type="secret" data-secret="1"
         placeholder="${esc(field.hasValue ? t("settings.secretSet") : "")}" value="" autocomplete="new-password" />
       ${field.hasValue ? `<button type="button" class="settings__clear" data-clear="${key}">${esc(t("settings.clear"))}</button>` : ""}
@@ -1843,7 +1840,7 @@ function settingsFieldHtml(field) {
 
   if (field.readOnly) {
     return `<div class="settings__row">
-      <span class="settings__label">${label}</span>
+      <span class="settings__label">${key}</span>
       <div class="settings__readonly">
         <input class="settings__input" type="text" readonly value="${esc(field.value ?? "")}" data-key="${key}" />
         <button type="button" class="settings__round" data-copy="${esc(field.value ?? "")}" title="${esc(t("settings.copy"))}">⧉</button>
@@ -1859,7 +1856,7 @@ function settingsFieldHtml(field) {
       .filter(Boolean);
     const rows = (values.length > 0 ? values : [""]).map((v, i) => listRowHtml(v, i, field.type)).join("");
     return `<div class="settings__row">
-      <span class="settings__label">${label}</span>
+      <span class="settings__label">${key}</span>
       <div class="settings__list" data-key="${key}" data-type="${esc(field.type)}">${rows}</div>
       ${hint}
     </div>`;
@@ -1868,7 +1865,7 @@ function settingsFieldHtml(field) {
   const inputType = field.type === "int" ? "number" : field.type === "url" ? "url" : "text";
   const range = field.type === "int" ? ` min="${field.min ?? ""}" max="${field.max ?? ""}"` : "";
   return `<div class="settings__row">
-    <span class="settings__label">${label}</span>
+    <span class="settings__label">${key}</span>
     <input class="settings__input" type="${inputType}"${range} data-key="${key}" data-type="${esc(field.type)}"
       value="${esc(field.value ?? "")}"
       placeholder="${esc(field.value || !field.effective ? "" : t("settings.default", { value: field.effective }))}" />

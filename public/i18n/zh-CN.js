@@ -223,7 +223,6 @@ export default {
   "settings.hint.VERIFY_DAILY_LIMIT": "每个账号在每天在每个群的验证次数",
   "settings.hint.VERIFY_TTL_SECONDS": "验证超时时间（秒），开启了 Approve New Members 或者私密群组不能超过 300 秒",
   "settings.invalid": "请检查填写内容",
-  "settings.label.NICKNAME_MASK": "昵称遮盖",
   "settings.needAdmin": "至少要保留一个超级管理员",
   "settings.remove": "删除",
   "settings.save": "保存",
