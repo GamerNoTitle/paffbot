@@ -1879,10 +1879,14 @@ function settingsFieldHtml(field) {
 /** intList 的一行：末尾加号追加，第二行起多一个减号删除自己。 */
 function listRowHtml(value, index, type) {
   const mode = type === "intList" ? "numeric" : "text";
+  const remove =
+    index > 0
+      ? `<button type="button" class="settings__round settings__round--minus" data-del title="${esc(t("settings.remove"))}">−</button>`
+      : `<span class="settings__round settings__round--ghost" aria-hidden="true"></span>`;
   return `<div class="settings__list-row">
     <input class="settings__input" type="text" inputmode="${mode}" data-list-input value="${esc(value ?? "")}" />
     <button type="button" class="settings__round" data-add title="${esc(t("settings.add"))}">+</button>
-    ${index > 0 ? `<button type="button" class="settings__round settings__round--minus" data-del title="${esc(t("settings.remove"))}">−</button>` : ""}
+    ${remove}
   </div>`;
 }
 

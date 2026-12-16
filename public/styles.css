@@ -313,19 +313,22 @@ body {
 
 
 .settings__list-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 38px 38px;
   align-items: center;
   gap: 8px;
   margin-bottom: 8px;
+  padding-right: 6px;
+}
+
+.settings__list-row .settings__input {
+  width: 100%;
+  min-width: 0;
 }
 
 .settings__list .settings__hint {
   display: block;
   margin-top: 10px;
-}
-
-.settings__list-row .settings__input {
-  flex: 1 1 auto;
 }
 
 .settings__readonly {
@@ -368,6 +371,12 @@ body {
   background: transparent;
   color: var(--md-sys-color-on-surface-variant);
   border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+/* 第一行没有减号，用同尺寸占位保持各行输入框与加减按钮列对齐 */
+.settings__round--ghost {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .settings__enum {
