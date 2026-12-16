@@ -255,47 +255,13 @@ async function handleChatMember(ctx: BotContext, update: TgChatMemberUpdated, up
   const approvedRecently = await findRecentlyApprovedForChat(ctx.db, update.chat.id, user.id, nowMs() - 10 * 60_000);
   if (approvedRecently) return;
 
-
-  // 黑名单：人已经进来了，直接移出
-  if (await isBlacklisted(ctx.db, update.chat.id, user.id, user.username)) {
-    await ctx.tg.banChatMember(update.chat.id, user.id);
-    await appendAudit(ctx.db, {
-      actorId: 0,
-      actorType: "system",
-      action: "verification.blocked",
-      chatId: update.chat.id,
-      targetUserId: user.id,
-      verificationId: null,
-      detail: { reason: "blacklist", source: "group_join" },
-    });
-    return;
-  }
-
-  // 直接入群模式：同一个人已经进来了，扫到广告词就直接移出，不再走验证
-  if (ctx.config.screenEnabled) {
-    const screening = screenProfile(
-      { firstName: user.first_name, lastName: user.last_name, username: user.username },
-      ctx.config.screenKeywords,
-    );
-    if (screening.blocked) {
-      await ctx.tg.banChatMember(update.chat.id, user.id);
-      await appendAudit(ctx.db, {
-        actorId: 0,
-        actorType: "system",
-        action: "verification.blocked",
-        chatId: update.chat.id,
-        targetUserId: user.id,
-        verificationId: null,
-        detail: { source: "group_join", reason: screening.reason ?? "profile", via: "profile" },
-      });
-      return;
-    }
-  }
-
   await startDirectJoinVerification(ctx, update.chat.id, update.chat.title ?? String(update.chat.id), user, updateId);
 }
 
-/** 直接入群模式：先禁言，再私聊发验证按钮；超时由 cron 移出。 */
+/**
+ * 直接入群模式：先刷掉黑名单和广告资料，再禁言、发验证入口；超时由 cron 移出。
+ * chat_member 和 message.new_chat_members 两条入口都走这里，别只在一边做筛查。
+ */
 async function startDirectJoinVerification(
   ctx: BotContext,
   chatId: number,
@@ -306,6 +272,51 @@ async function startDirectJoinVerification(
   // 放行和 chat_member 可能几乎同时到，进这里前再确认一次，避免把刚放行的人当成新入群
   if (await findRecentlyApprovedForChat(ctx.db, chatId, user.id, nowMs() - 10 * 60_000)) return;
   if (await findOpenVerificationForChat(ctx.db, chatId, user.id)) return;
+
+  // 黑名单：人已经进来了，直接移出
+  if (await isBlacklisted(ctx.db, chatId, user.id, user.username)) {
+    await ctx.tg.banChatMember(chatId, user.id);
+    await appendAudit(ctx.db, {
+      actorId: 0,
+      actorType: "system",
+      action: "verification.blocked",
+      chatId,
+      targetUserId: user.id,
+      verificationId: null,
+      detail: { reason: "blacklist", source: "group_join" },
+    });
+    return;
+  }
+
+  // 资料筛查：先扫昵称/用户名，再补查单聊资料里的简介（chat_member 更新里没有 bio）
+  if (ctx.config.screenEnabled) {
+    let screening = screenProfile(
+      { firstName: user.first_name, lastName: user.last_name, username: user.username },
+      ctx.config.screenKeywords,
+    );
+    if (!screening.blocked) {
+      const profile = await ctx.tg.safe<{ bio?: string }>("getChat", { chat_id: user.id });
+      if (profile?.bio) {
+        screening = screenProfile(
+          { firstName: user.first_name, lastName: user.last_name, username: user.username, bio: profile.bio },
+          ctx.config.screenKeywords,
+        );
+      }
+    }
+    if (screening.blocked) {
+      await ctx.tg.banChatMember(chatId, user.id);
+      await appendAudit(ctx.db, {
+        actorId: 0,
+        actorType: "system",
+        action: "verification.blocked",
+        chatId,
+        targetUserId: user.id,
+        verificationId: null,
+        detail: { source: "group_join", reason: screening.reason ?? "profile", via: "profile" },
+      });
+      return;
+    }
+  }
 
   let remaining: number | undefined;
   if (!isSuperAdmin(ctx.config, user.id)) {
