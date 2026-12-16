@@ -304,16 +304,37 @@ async function startDirectJoinVerification(
       }
     }
     if (screening.blocked) {
-      await ctx.tg.banChatMember(chatId, user.id);
-      await appendAudit(ctx.db, {
-        actorId: 0,
-        actorType: "system",
-        action: "verification.blocked",
+      // 建一条已拦截的验证记录，审计页才能按「已拦截」和命中原因筛到这次处理
+      const blockedId = crypto.randomUUID();
+      const blockedAt = nowMs();
+      await createVerification(ctx.db, {
+        id: blockedId,
         chatId,
-        targetUserId: user.id,
-        verificationId: null,
-        detail: { source: "group_join", reason: screening.reason ?? "profile", via: "profile" },
+        chatTitle,
+        userId: user.id,
+        username: user.username ?? null,
+        displayName: displayName(user),
+        status: "pending",
+        source: "group_join",
+        updateId,
+        nonce: randomToken(16),
+        createdAt: blockedAt,
+        expiresAt: blockedAt,
       });
+      const blocked = await getVerification(ctx.db, blockedId);
+      if (blocked) {
+        await rejectVerification(
+          { db: ctx.db, tg: ctx.tg, nicknameMask: ctx.config.nicknameMask },
+          blocked,
+          {
+            status: "blocked",
+            method: "profile",
+            reason: screening.reason ?? "profile",
+            actorId: 0,
+            actorType: "system",
+          },
+        );
+      }
       return;
     }
   }

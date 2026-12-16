@@ -1070,9 +1070,11 @@ const actorLabel = (type) => (ACTOR_KEYS[type] ? t(ACTOR_KEYS[type]) : type);
 const METHOD_KEYS = {
   github: "method.github",
   github_oauth: "method.githubOauth",
+  captcha: "method.captcha",
   button: "method.button",
   admin_pass: "method.adminPass",
   admin_reject: "method.adminReject",
+  admin_ban: "method.adminBan",
   profile: "method.profile",
   timeout: "method.timeout",
 };
@@ -1083,6 +1085,7 @@ const REASON_KEYS = {
   blocked: "reason.blocked",
   admin_pass: "reason.adminPass",
   admin_reject: "reason.adminReject",
+  admin_ban: "reason.adminBan",
   timeout: "reason.timeout",
   ok: "reason.ok",
 };
@@ -1154,9 +1157,40 @@ function methodNote(row) {
 
 const auditView = {
   chatId: "",
-  verify: { page: 1, status: "", q: "" },
+  causes: [],
+  verify: { page: 1, status: "", cause: "", q: "" },
   log: { page: 1, action: "", q: "" },
 };
+
+/** 通过状态下的方式即使还没出现过也先列出来，其余从实际记录里归纳。 */
+const CAUSE_PRESETS = {
+  approved: ["github", "github_oauth", "captcha", "admin_pass"],
+};
+
+function causeLabel(cause) {
+  if (!cause) return "";
+  if (METHOD_KEYS[cause]) return t(METHOD_KEYS[cause]);
+  if (REASON_KEYS[cause]) return t(REASON_KEYS[cause]);
+  if (cause.startsWith("keyword:")) return t("audit.cause.keyword", { word: cause.slice(8) });
+  return cause;
+}
+
+/** 状态下拉的从属筛选：当前状态下的原因/方式；未选状态时列所有已出现过的。 */
+function causeOptions(status) {
+  const seen = new Set();
+  const options = [["", t("audit.cause.all")]];
+  const add = (cause) => {
+    if (!cause || seen.has(cause)) return;
+    seen.add(cause);
+    options.push([cause, causeLabel(cause)]);
+  };
+  if (status) for (const cause of CAUSE_PRESETS[status] ?? []) add(cause);
+  for (const row of auditView.causes ?? []) {
+    if (status && row.status !== status) continue;
+    add(row.cause);
+  }
+  return options;
+}
 
 function statusOptions() {
   return [
@@ -1177,6 +1211,8 @@ function actionOptions() {
     ["verification.approved", t("action.approved")],
     ["verification.timeout", t("action.timeout")],
     ["verification.declined", t("action.declined")],
+    ["verification.banned", t("action.banned")],
+    ["verification.blocked", t("action.blocked")],
     ["verification.rate_limited", t("action.rateLimited")],
     ["telegram.action_failed", t("action.telegramFailed")],
   ];
@@ -1355,6 +1391,7 @@ async function loadVerifyPage() {
   const view = auditView.verify;
   const params = new URLSearchParams({ chatId: auditView.chatId, page: String(view.page), pageSize: "20" });
   if (view.status) params.set("status", view.status);
+  if (view.cause) params.set("cause", view.cause);
   if (view.q) params.set("q", view.q);
 
   const tbody = $("v-rows");
@@ -1419,7 +1456,8 @@ function renderAudit(data) {
     fillDd("audit-group", options, current);
     auditView.chatId = ddValue("audit-group");
   }
-  auditView.verify = { page: 1, status: "", q: "" };
+  auditView.causes = data.causes ?? [];
+  auditView.verify = { page: 1, status: "", cause: "", q: "" };
   auditView.log = { page: 1, action: "", q: "" };
 
   $("audit-stats").innerHTML = `
@@ -1440,6 +1478,7 @@ function renderAudit(data) {
       <div class="toolbar">
         <md-outlined-text-field id="v-q" label="${esc(t("audit.searchVerify"))}"></md-outlined-text-field>
         ${selectHtml("v-status", statusOptions())}
+        ${selectHtml("v-cause", causeOptions(""))}
       </div>
       <div class="table-wrap">
         <table>
@@ -1467,7 +1506,20 @@ function renderAudit(data) {
       <div class="pager" id="a-pager"></div>
     </div>`;
 
-  bindFilter("v", "verify", (value) => (auditView.verify.status = value), loadVerifyPage, "change");
+  const statusSelect = $("v-status");
+  statusSelect?.addEventListener("change", () => {
+    auditView.verify.status = statusSelect.value ?? "";
+    auditView.verify.cause = "";
+    auditView.verify.page = 1;
+    fillDd("v-cause", causeOptions(auditView.verify.status), "");
+    loadVerifyPage();
+  });
+  const causeSelect = $("v-cause");
+  causeSelect?.addEventListener("change", () => {
+    auditView.verify.cause = causeSelect.value ?? "";
+    auditView.verify.page = 1;
+    loadVerifyPage();
+  });
   bindFilter("a", "log", (value) => (auditView.log.action = value), loadLogPage, "change");
   bindSearch("v-q", (value) => (auditView.verify.q = value), () => {
     auditView.verify.page = 1;

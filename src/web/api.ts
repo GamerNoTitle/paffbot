@@ -14,6 +14,7 @@ import {
   extendVerificationExpiry,
   updateVerificationDetail,
   verificationStats,
+  verificationCauses,
   type VerificationRow,
 } from "../db";
 import { appendAudit, listAudit } from "../db/audit";
@@ -673,11 +674,13 @@ export function createApi(): Hono<AppBindings> {
     const page = Math.max(1, Number.parseInt(c.req.query("page") ?? "1", 10) || 1);
     const pageSize = Math.min(100, Math.max(5, Number.parseInt(c.req.query("pageSize") ?? "20", 10) || 20));
     const status = c.req.query("status") || undefined;
+    const cause = c.req.query("cause") || undefined;
     const query = (c.req.query("q") ?? "").trim() || undefined;
 
     const { rows, total } = await listVerifications(ctx.db, {
       chatId: auth.chatId ?? undefined,
       status,
+      cause,
       query,
       limit: pageSize,
       offset: (page - 1) * pageSize,
@@ -949,8 +952,9 @@ export function createApi(): Hono<AppBindings> {
       .prepare("SELECT chat_id, title FROM groups ORDER BY updated_at DESC LIMIT 200")
       .all<{ chat_id: number; title: string | null }>();
 
-    const [stats, recent, verifications] = await Promise.all([
+    const [stats, causes, recent, verifications] = await Promise.all([
       verificationStats(ctx.db, chatId ?? undefined),
+      verificationCauses(ctx.db, chatId ?? undefined),
       listAudit(ctx.db, { chatId: chatId ?? undefined, limit: 20 }),
       listVerifications(ctx.db, { chatId: chatId ?? undefined, limit: 20 }),
     ]);
@@ -960,6 +964,7 @@ export function createApi(): Hono<AppBindings> {
       chatId: chatId ?? null,
       superAdmin: auth.superAdmin,
       stats,
+      causes,
       groups: (groups.results ?? []).map((g) => ({ chatId: g.chat_id, title: g.title })),
       audit: recent.rows.map(serializeAudit),
       auditTotal: recent.total,

@@ -284,6 +284,7 @@ export interface VerifyFilter {
   chatId?: number;
   userId?: number;
   status?: string;
+  cause?: string;
   query?: string;
   limit?: number;
   offset?: number;
@@ -306,6 +307,10 @@ export async function listVerifications(
   if (filter.status) {
     where.push("status = ?");
     params.push(filter.status);
+  }
+  if (filter.cause) {
+    where.push("(method = ? OR reason = ?)");
+    params.push(filter.cause, filter.cause);
   }
   if (filter.query) {
     const q = `%${filter.query}%`;
@@ -347,6 +352,22 @@ export async function verificationStats(db: D1Database, chatId?: number): Promis
   const out: Record<string, number> = {};
   for (const row of results ?? []) out[row.status] = row.total;
   return out;
+}
+
+export interface VerificationCauseRow {
+  status: string;
+  cause: string | null;
+  total: number;
+}
+
+/** 每种状态下实际出现过的原因（方法或拒绝原因），给审计页的二级筛选做选项。 */
+export async function verificationCauses(db: D1Database, chatId?: number): Promise<VerificationCauseRow[]> {
+  const sql = chatId
+    ? "SELECT status, COALESCE(reason, method) AS cause, COUNT(*) AS total FROM verifications WHERE chat_id = ? GROUP BY status, COALESCE(reason, method)"
+    : "SELECT status, COALESCE(reason, method) AS cause, COUNT(*) AS total FROM verifications GROUP BY status, COALESCE(reason, method)";
+  const stmt = chatId ? db.prepare(sql).bind(chatId) : db.prepare(sql);
+  const { results } = await stmt.all<VerificationCauseRow>();
+  return results ?? [];
 }
 
 // ---------------------------------------------------------------- rate limits
