@@ -119,7 +119,7 @@ export async function handleChatText(ctx: BotContext, message: TgMessage): Promi
     return;
   }
 
-  const approved = await approveVerification({ db: ctx.db, tg: ctx.tg }, pending, {
+  const approved = await approveVerification({ db: ctx.db, tg: ctx.tg, nicknameMask: ctx.config.nicknameMask }, pending, {
     method: "github",
     actorId: from.id,
     actorType: "user",

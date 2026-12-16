@@ -35,6 +35,7 @@ export interface Env {
   AUDIT_RETENTION_DAYS?: string;
   SCREEN_ENABLED?: string;
   SCREEN_KEYWORDS?: string;
+  NICKNAME_MASK?: string;
   CAPTCHA_ENABLED?: string;
   CAPTCHA_PROVIDER?: string;
   TURNSTILE_SITE_KEY?: string;
@@ -69,6 +70,8 @@ export interface Config {
   /** 入群时是否检查昵称/用户名/Bio 里的广告词 */
   screenEnabled: boolean;
   screenKeywords: string[];
+  /** 群里显示新申请人的昵称时是否遮掉中间，只留首尾 */
+  nicknameMask: boolean;
   /** 人机验证（Cap.js）：开启后作为「免签名」通道，通过后仍待管理员放行 */
   captchaEnabled: boolean;
   /** 二选一：cap（自建 Cap.js）或 turnstile（Cloudflare） */
@@ -183,6 +186,7 @@ export async function loadConfig(env: Env): Promise<Config> {
     retentionDays: parseIntOr(get("AUDIT_RETENTION_DAYS"), 365, 1, 3650),
     screenEnabled: !["0", "false", "no"].includes((get("SCREEN_ENABLED") || "true").toLowerCase()),
     screenKeywords: keywords.length > 0 ? keywords : DEFAULT_SCREEN_KEYWORDS,
+    nicknameMask: ["1", "true", "yes"].includes((get("NICKNAME_MASK") ?? "").toLowerCase()),
     captchaEnabled: ["1", "true", "yes"].includes((get("CAPTCHA_ENABLED") ?? "").toLowerCase()),
     captchaProvider: resolveCaptchaProvider(get("CAPTCHA_PROVIDER")),
     capjsUrl: (get("CAPTCHA_CAPJS_URL") || get("CAPTCHA_URL")).trim() || null,

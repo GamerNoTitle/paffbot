@@ -25,6 +25,7 @@ export const SETTINGS: readonly SettingSpec[] = [
   { key: "AUDIT_RETENTION_DAYS", group: "verify", type: "int", min: 1, max: 3650, hintKey: "settings.hint.AUDIT_RETENTION_DAYS" },
   { key: "SCREEN_ENABLED", group: "verify", type: "bool", hintKey: "settings.hint.SCREEN_ENABLED" },
   { key: "SCREEN_KEYWORDS", group: "verify", type: "list", hintKey: "settings.hint.SCREEN_KEYWORDS" },
+  { key: "NICKNAME_MASK", group: "verify", type: "bool", hintKey: "settings.hint.NICKNAME_MASK" },
   { key: "ALLOWED_BOTS", group: "basic", type: "intList", hintKey: "settings.hint.ALLOWED_BOTS" },
   { key: "GITHUB_MIN_ACCOUNT_AGE_DAYS", group: "github", type: "int", min: 0, max: 3650, hintKey: "settings.hint.GITHUB_MIN_ACCOUNT_AGE_DAYS" },
   { key: "GITHUB_REQUIRED_ORG", group: "github", type: "string", hintKey: "settings.hint.GITHUB_REQUIRED_ORG" },

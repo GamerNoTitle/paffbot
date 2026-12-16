@@ -35,6 +35,7 @@
 | `AUDIT_RETENTION_DAYS` | 365 | 1–3650 | 审计记录保留天数 |
 | `SCREEN_ENABLED` | `true` | — | 入群资料检查开关，两种入群模式都生效 |
 | `SCREEN_KEYWORDS` | 内置词表 | 每行一个 | 命中任意一个就拒绝入群；留空用内置词表 |
+| `NICKNAME_MASK` | `false` | — | 昵称遮盖：开启后，群消息里新申请人的昵称只保留首尾，中间打码（`ABCDEF` → `A****F`） |
 
 ## C2. GitHub（数据库 + 设置页）
 

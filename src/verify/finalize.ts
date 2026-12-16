@@ -3,7 +3,7 @@ import { appendAudit, type ActorType, } from "../db/audit";
 import { scheduleMessagePurge } from "../db";
 import { DEFAULT_LANG, t, type Lang } from "../i18n";
 import { methodLabel, userLink } from "../bot/messages";
-import { escapeHtml } from "../lib/html";
+import { escapeHtml, maskNickname } from "../lib/html";
 import { dmApproved, dmBlocked, dmRejected, dmTimeout } from "../bot/messages";
 import type { TelegramApi } from "../lib/telegram";
 
@@ -17,6 +17,14 @@ import type { TelegramApi } from "../lib/telegram";
 export interface FinalizeDeps {
   db: D1Database;
   tg: TelegramApi;
+  /** 群消息里显示申请人昵称时是否遮盖（NICKNAME_MASK） */
+  nicknameMask?: boolean;
+}
+
+/** 群消息里显示的名字：开了昵称遮盖就只留首尾。 */
+function displayNameForGroup(row: VerificationRow, nicknameMask?: boolean): string {
+  const raw = row.display_name ?? row.username ?? String(row.user_id);
+  return nicknameMask ? maskNickname(raw) : raw;
 }
 
 export interface ApproveOptions {
@@ -74,7 +82,7 @@ export async function approveVerification(
 
   // 通过后把群里的提示改成结果，留 5 分钟再自动删除
   const info = parseDetail(row.detail);
-  const name = userLink(row.user_id, row.display_name ?? row.username ?? String(row.user_id));
+  const name = userLink(row.user_id, displayNameForGroup(row, deps.nicknameMask));
   // 方法要用「这次决定」传进来的值：row.method 是更新前读出来的，此时还是 null
   const method = escapeHtml(methodLabel(options.method, DEFAULT_LANG));
 
@@ -124,7 +132,7 @@ async function markTimeoutMessages(
   lang: Lang,
 ): Promise<void> {
   const detail = parseDetail(row.detail);
-  const name = userLink(row.user_id, row.display_name ?? row.username ?? String(row.user_id));
+  const name = userLink(row.user_id, displayNameForGroup(row, deps.nicknameMask));
 
   const noticeId = detail.notice_message_id;
   if (typeof noticeId === "number") {
@@ -159,7 +167,7 @@ async function markResultMessages(
   kind: "declined" | "banned",
 ): Promise<void> {
   const detail = parseDetail(row.detail);
-  const name = userLink(row.user_id, row.display_name ?? row.username ?? String(row.user_id));
+  const name = userLink(row.user_id, displayNameForGroup(row, deps.nicknameMask));
 
   const targets: Array<[unknown, string]> = [
     [detail.notice_message_id, `group.notice.${kind}`],

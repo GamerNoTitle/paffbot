@@ -52,7 +52,7 @@ export async function runScheduled(env: Env): Promise<void> {
     }
 
     await rejectVerification(
-      { db: env.DB, tg },
+      { db: env.DB, tg, nicknameMask: config.nicknameMask },
       row,
       {
         status: "timeout",

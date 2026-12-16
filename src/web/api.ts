@@ -25,7 +25,7 @@ import { consumeChallenge, issueChallenge, readChallenge } from "../lib/challeng
 import { isValidGithubUsername, normalizeGithubUsername } from "../lib/github";
 import { verifyGithubOwnership } from "../verify/github-verify";
 import { randomToken } from "../lib/crypto";
-import { displayName } from "../lib/html";
+import { displayName, maskNickname } from "../lib/html";
 import { TelegramApi, type TgChat, type TgFile } from "../lib/telegram";
 import { isGroupAdmin, isSuperAdmin } from "../bot/auth";
 import type { BotContext } from "../bot/context";
@@ -82,7 +82,8 @@ async function markCaptchaPassed(ctx: BotContext, verification: VerificationRow)
   });
 
   const rawName = verification.display_name ?? verification.username ?? String(verification.user_id);
-  const name = `<a href="tg://user?id=${verification.user_id}">${escapeHtml(rawName)}</a>`;
+  const shownName = ctx.config.nicknameMask ? maskNickname(rawName) : rawName;
+  const name = `<a href="tg://user?id=${verification.user_id}">${escapeHtml(shownName)}</a>`;
   const sent = await ctx.tg.trySendMessage({
     chat_id: verification.chat_id,
     text: t(DEFAULT_LANG, "group.notice.captcha", { name }),
@@ -330,7 +331,7 @@ export function createApi(): Hono<AppBindings> {
       return c.json({ ok: true, approved: false, pendingReview: true, chatTitle: verification.chat_title });
     }
 
-    const approved = await approveVerification({ db: ctx.db, tg: ctx.tg }, verification, {
+    const approved = await approveVerification({ db: ctx.db, tg: ctx.tg, nicknameMask: ctx.config.nicknameMask }, verification, {
       method: provider.id,
       actorId: user.id,
       actorType: "user",
@@ -458,7 +459,7 @@ export function createApi(): Hono<AppBindings> {
     if (row.verification_id) {
       const pending = await getVerification(ctx.db, row.verification_id);
       if (pending && pending.status === "pending" && pending.user_id === row.telegram_user_id) {
-        approved = await approveVerification({ db: ctx.db, tg: ctx.tg }, pending, {
+        approved = await approveVerification({ db: ctx.db, tg: ctx.tg, nicknameMask: ctx.config.nicknameMask }, pending, {
           method: "github_oauth",
           actorId: row.telegram_user_id,
           actorType: "user",
@@ -514,6 +515,7 @@ export function createApi(): Hono<AppBindings> {
     AUDIT_RETENTION_DAYS: String(config.retentionDays),
     SCREEN_ENABLED: config.screenEnabled ? "true" : "false",
     SCREEN_KEYWORDS: config.screenKeywords.join(","),
+    NICKNAME_MASK: config.nicknameMask ? "true" : "false",
     GITHUB_MIN_ACCOUNT_AGE_DAYS: String(config.githubMinAccountAgeDays),
     GITHUB_REQUIRED_ORG: config.githubRequiredOrg ?? "",
     GITHUB_TOKEN: config.githubToken ?? "",
@@ -755,7 +757,7 @@ export function createApi(): Hono<AppBindings> {
 
     const body = (await safeJson(c.req.raw)) as Record<string, unknown>;
     const action = typeof body.action === "string" ? body.action : "";
-    const deps = { db: ctx.db, tg: ctx.tg };
+    const deps = { db: ctx.db, tg: ctx.tg, nicknameMask: ctx.config.nicknameMask };
 
     if (action === "approve") {
       const passedByCaptcha = Boolean(parseDetail(row.detail).captcha_passed);

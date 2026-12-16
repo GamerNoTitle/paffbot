@@ -14,7 +14,7 @@ import {
 import { appendAudit } from "../db/audit";
 import { addAllowedBot, isBlacklisted, matchAllowedBot } from "../db";
 import { randomToken } from "../lib/crypto";
-import { displayName } from "../lib/html";
+import { displayName, maskNickname } from "../lib/html";
 import { screenProfile } from "../lib/screen";
 import {
   MUTED_PERMISSIONS,
@@ -189,7 +189,7 @@ async function handleJoinRequest(ctx: BotContext, request: TgChatJoinRequest, up
     : { blocked: false as const, reason: undefined };
 
   if (screening.blocked) {
-    await rejectVerification(ctx, verification, {
+    await rejectVerification({ db: ctx.db, tg: ctx.tg, nicknameMask: ctx.config.nicknameMask }, verification, {
       status: "blocked",
       method: "profile",
       reason: screening.reason ?? "profile",
@@ -203,7 +203,8 @@ async function handleJoinRequest(ctx: BotContext, request: TgChatJoinRequest, up
   await sendVerificationPrompt(ctx, verification, user, remaining, request.user_chat_id);
 
   const lang = normalizeLang(user.language_code);
-  const notice = adminNotice({ userId: user.id, userName: displayName(user), lang });
+  const shownName = ctx.config.nicknameMask ? maskNickname(displayName(user)) : displayName(user);
+  const notice = adminNotice({ userId: user.id, userName: shownName, lang });
   const adminMsg = await ctx.tg.trySendMessage({
     chat_id: request.chat.id,
     text: notice.text,
@@ -381,7 +382,7 @@ async function startDirectJoinVerification(
     text: groupJoinNotice({
       lang: normalizeLang(user.language_code),
       userId: user.id,
-      userName: displayName(user),
+      userName: ctx.config.nicknameMask ? maskNickname(displayName(user)) : displayName(user),
     }),
     parse_mode: "HTML",
     ...(keyboard ? { reply_markup: keyboard } : {}),
@@ -609,7 +610,7 @@ async function handleCallback(ctx: BotContext, query: TgCallbackQuery): Promise<
   if (action === "ap") {
     // 已经过了人机验证的，方法记 captcha；纯管理员放行记 admin_pass
     const passedByCaptcha = Boolean(parseDetail(verification.detail).captcha_passed);
-    await approveVerification({ db: ctx.db, tg: ctx.tg }, verification, {
+    await approveVerification({ db: ctx.db, tg: ctx.tg, nicknameMask: ctx.config.nicknameMask }, verification, {
       method: passedByCaptcha ? "captcha" : "admin_pass",
       actorId: query.from.id,
       actorType: "group_admin",
@@ -619,7 +620,7 @@ async function handleCallback(ctx: BotContext, query: TgCallbackQuery): Promise<
   }
 
   if (action === "rj") {
-    await rejectVerification({ db: ctx.db, tg: ctx.tg }, verification, {
+    await rejectVerification({ db: ctx.db, tg: ctx.tg, nicknameMask: ctx.config.nicknameMask }, verification, {
       status: "declined",
       method: "admin_reject",
       reason: "admin_reject",
@@ -631,7 +632,7 @@ async function handleCallback(ctx: BotContext, query: TgCallbackQuery): Promise<
   }
 
   if (action === "bn") {
-    await rejectVerification({ db: ctx.db, tg: ctx.tg }, verification, {
+    await rejectVerification({ db: ctx.db, tg: ctx.tg, nicknameMask: ctx.config.nicknameMask }, verification, {
       status: "banned",
       method: "admin_ban",
       reason: "admin_ban",

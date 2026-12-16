@@ -11,7 +11,7 @@ import { appendAudit, listAudit } from "../db/audit";
 import { approveAdminNonce } from "../db";
 import { beginChatVerify } from "./chat-verify";
 import { randomToken } from "../lib/crypto";
-import { displayName, escapeHtml, truncate } from "../lib/html";
+import { escapeHtml, maskNickname, truncate } from "../lib/html";
 import type { InlineKeyboardMarkup, TgMessage } from "../lib/telegram";
 import { formatDateTime } from "../lib/time";
 import { approveVerification, rejectVerification } from "../verify/finalize";
@@ -285,7 +285,7 @@ async function handlePass(env: CommandEnv): Promise<void> {
 
   const pending = await findOpenVerificationForChat(env.ctx.db, env.chatId, target);
   if (pending) {
-    await approveVerification({ db: env.ctx.db, tg: env.ctx.tg }, pending, {
+    await approveVerification({ db: env.ctx.db, tg: env.ctx.tg, nicknameMask: env.ctx.config.nicknameMask }, pending, {
       method: "admin_pass",
       actorId: env.userId,
       actorType: auth.actorType,
@@ -326,7 +326,7 @@ async function handleBan(env: CommandEnv): Promise<void> {
 
   const pending = await findOpenVerificationForChat(env.ctx.db, env.chatId, target);
   if (pending) {
-    await rejectVerification({ db: env.ctx.db, tg: env.ctx.tg }, pending, {
+    await rejectVerification({ db: env.ctx.db, tg: env.ctx.tg, nicknameMask: env.ctx.config.nicknameMask }, pending, {
       status: "banned",
       method: "admin_ban",
       reason: "admin_ban",
@@ -593,10 +593,11 @@ async function handlePending(env: CommandEnv): Promise<void> {
     return;
   }
   const lines = list.rows.map(
-    (row) =>
-      `• <code>${row.user_id}</code> ${escapeHtml(
-        truncate(row.display_name ?? row.username ?? t(env.lang, "cmd.pending.unknown"), 24),
-      )} · ${formatDateTime(row.created_at)}`,
+    (row) => {
+      const raw = row.display_name ?? row.username ?? t(env.lang, "cmd.pending.unknown");
+      const shown = env.ctx.config.nicknameMask ? maskNickname(raw) : raw;
+      return `• <code>${row.user_id}</code> ${escapeHtml(truncate(shown, 24))} · ${formatDateTime(row.created_at)}`;
+    },
   );
   await reply(
     env,
