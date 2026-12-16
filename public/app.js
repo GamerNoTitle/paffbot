@@ -1750,7 +1750,9 @@ async function loadSettings() {
 
 function settingsFieldHtml(field) {
   const key = esc(field.key);
-  const label = esc(t(`settings.label.${field.key}`));
+  const labelKey = `settings.label.${field.key}`;
+  const translated = t(labelKey);
+  const label = esc(translated === labelKey ? field.key : translated);
   const hint = field.hintKey ? `<p class="settings__hint">${esc(t(field.hintKey))}</p>` : "";
 
   if (field.type === "bool") {
