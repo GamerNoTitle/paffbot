@@ -613,6 +613,8 @@ export function parseDetail(raw: string | null): Record<string, unknown> {
 
 /** 清理陈旧（已结案）的验证记录；审计日志不动。 */
 export async function pruneOldVerifications(db: D1Database, retentionDays: number): Promise<number> {
+  // 0 表示不清理，记录永久保留
+  if (retentionDays <= 0) return 0;
   const cutoff = nowMs() - retentionDays * 24 * 3600 * 1000;
   const result = await db
     .prepare("DELETE FROM verifications WHERE created_at < ? AND status <> 'pending'")

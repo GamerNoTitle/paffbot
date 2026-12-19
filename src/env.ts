@@ -183,7 +183,7 @@ export async function loadConfig(env: Env): Promise<Config> {
     oauthRedirect: (get("GITHUB_OAUTH_REDIRECT") ?? "").trim() || null,
     githubMinAccountAgeDays: parseIntOr(get("GITHUB_MIN_ACCOUNT_AGE_DAYS"), 0, 0, 3650),
     githubRequiredOrg: (get("GITHUB_REQUIRED_ORG") ?? "").trim() || null,
-    retentionDays: parseIntOr(get("AUDIT_RETENTION_DAYS"), 365, 1, 3650),
+    retentionDays: parseIntOr(get("AUDIT_RETENTION_DAYS"), 365, 0, 3650),
     screenEnabled: !["0", "false", "no"].includes((get("SCREEN_ENABLED") || "true").toLowerCase()),
     screenKeywords: keywords.length > 0 ? keywords : DEFAULT_SCREEN_KEYWORDS,
     nicknameMask: ["1", "true", "yes"].includes((get("NICKNAME_MASK") ?? "").toLowerCase()),

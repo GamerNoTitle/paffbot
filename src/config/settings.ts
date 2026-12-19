@@ -22,7 +22,7 @@ export const SETTINGS: readonly SettingSpec[] = [
   { key: "MINI_APP_URL", group: "basic", type: "url", hintKey: "settings.hint.MINI_APP_URL" },
   { key: "VERIFY_TTL_SECONDS", group: "verify", type: "int", min: 60, max: 86400, hintKey: "settings.hint.VERIFY_TTL_SECONDS" },
   { key: "VERIFY_DAILY_LIMIT", group: "verify", type: "int", min: 1, max: 50, hintKey: "settings.hint.VERIFY_DAILY_LIMIT" },
-  { key: "AUDIT_RETENTION_DAYS", group: "verify", type: "int", min: 1, max: 3650, hintKey: "settings.hint.AUDIT_RETENTION_DAYS" },
+  { key: "AUDIT_RETENTION_DAYS", group: "verify", type: "int", min: 0, max: 3650, hintKey: "settings.hint.AUDIT_RETENTION_DAYS" },
   { key: "SCREEN_ENABLED", group: "verify", type: "bool", hintKey: "settings.hint.SCREEN_ENABLED" },
   { key: "SCREEN_KEYWORDS", group: "verify", type: "list", hintKey: "settings.hint.SCREEN_KEYWORDS" },
   { key: "NICKNAME_MASK", group: "verify", type: "bool", hintKey: "settings.hint.NICKNAME_MASK" },

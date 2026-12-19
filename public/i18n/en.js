@@ -203,7 +203,7 @@ export default {
   "settings.group.verify": "Verification",
   "settings.hint.ADMIN_IDS": "Super admin Telegram ids. ADMIN_IDS on the Worker is only read for the very first setup",
   "settings.hint.ALLOWED_BOTS": "Ids of bots allowed to speak",
-  "settings.hint.AUDIT_RETENTION_DAYS": "How long audit records are kept",
+  "settings.hint.AUDIT_RETENTION_DAYS": "How many days audit records are kept (0 for no limit)",
   "settings.hint.CAPTCHA_CAPJS_URL": "Address of your self-hosted Cap.js",
   "settings.hint.CAPTCHA_ENABLED": "Lets people join through the captcha option",
   "settings.hint.CAPTCHA_HOLD_HOURS": "How long an admin still has to decide after the captcha passes, in hours",
